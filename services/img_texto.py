@@ -35,8 +35,9 @@ class ImgTexto():
             self._idioma = '+'.join(i for i in self.IDIOMAS if i in instalados)
         return self._idioma or None
 
-    def falta_espannol(self):
-        return 'spa' not in (self.obtener_idioma() or '').split('+')
+    # Tras instalar un idioma hay que volver a mirar cuáles hay
+    def reiniciar_idioma(self):
+        self._idioma = None
 
     def es_imagen(self, obj):
         return isinstance(obj, Image.Image)

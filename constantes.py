@@ -17,8 +17,8 @@ class Configuracion:
     DIR_SALIDA = 'salida'+os.path.sep  
     DIR_TXT = DIR_IMA
     NOMBRE_ARCHIVO_TEXTO = 'salida.txt'   
-    AVISO_SIN_ESPANNOL = ('Tesseract no tiene instalado el español: fallarán tildes y eñes. '
-                          'En Linux: sudo apt install tesseract-ocr-spa')
+    AVISO_SIN_TESSERACT = 'Falta Tesseract, el motor que lee el texto.'
+    AVISO_SIN_ESPANNOL = 'Falta el idioma español de Tesseract: fallarán tildes y eñes.'
     
     # PID
     PID_FILE =  DIR_APP+os.path.sep+'pid.pid'

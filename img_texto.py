@@ -4,6 +4,7 @@ from services.fichero_service import Fichero
 from utils.espannol_string_argparse import *
 import argparse
 from services.img_texto import ImgTexto
+from services.instalador import Instalador
 from constantes import Configuracion as conf
 from utils.barra_progreso import BarraProgresoConsola
 
@@ -14,6 +15,7 @@ class Main():
 
         self._img_texto = ImgTexto()
         self.fichero = Fichero()
+        self._instalador = Instalador()
         parser = self._get_parser()
         self._procesar_argumentos(parser)
 
@@ -21,7 +23,7 @@ class Main():
     def _ejecutar_gui(self):
         # Se importa aquí para que el modo consola no necesite tkinter
         from gui.ventana import Ventana
-        Ventana(self._img_texto, self.fichero).mainloop()
+        Ventana(self._img_texto, self.fichero, self._instalador).mainloop()
 
     # Se ejecuta en modo consola
     def _ejecutar_modo_consola(self, args):
@@ -29,13 +31,17 @@ class Main():
         print('Se ejecuta en modo consola.', '\n')
         if args.extraer is not None:
             img_file = args.extraer
+            falta = self._instalador.comprobar()
+            if falta == Instalador.FALTA_TESSERACT:
+                print(conf.AVISO_SIN_TESSERACT, self._instalador.indicaciones())
+                return
+            if falta == Instalador.FALTA_ESPANNOL:
+                print('AVISO:', conf.AVISO_SIN_ESPANNOL, self._instalador.indicaciones(), '\n')
             if self.fichero.existe(img_file):
                 barra_progreso.dibuja_bp(10)
                 texto = self._img_texto.extraer(img_file)
                 text_file = self.fichero.marca_temporal()+'_'+conf.NOMBRE_ARCHIVO_TEXTO
                 self.fichero.escribir_archivo_texto(text_file, texto)
-                if self._img_texto.falta_espannol():
-                    print('\nAVISO:', conf.AVISO_SIN_ESPANNOL)
                 barra_progreso.dibuja_bp(80)
                 print('\nEl texto se ha extraído con éxito en el archivo:', text_file, '\n')
             else:

@@ -2,6 +2,7 @@ import os
 import queue
 import threading
 import tkinter as tk
+import webbrowser
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
@@ -13,6 +14,7 @@ from constantes import Configuracion as conf
 from gui import tema
 from gui.texto_emergente import TextoEmergente
 from gui.visor_imagen import VisorImagen
+from services.instalador import Instalador
 
 
 class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
@@ -20,29 +22,31 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
     EXTENSIONES = '*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff'
     SONDEO_MS = 80
 
-    def __init__(self, img_texto, fichero):
+    def __init__(self, img_texto, fichero, instalador):
         ctk.set_appearance_mode('dark')
         super().__init__(fg_color=tema.FONDO)
         self._img_texto = img_texto
         self._fichero = fichero
+        self._instalador = instalador
         self._imagen = None
         self._ruta = ''
         self._ocupado = False
-        self._resultados = queue.Queue()
 
         self.title(conf.NOMBRE_AP)
         self.geometry('1100x700')
-        self.minsize(820, 520)
+        self.minsize(900, 560)
         self.grid_columnconfigure((0, 1), weight=1, uniform='paneles')
-        self.grid_rowconfigure(1, weight=1)
+        self.grid_rowconfigure(2, weight=1)
 
         self._crear_cabecera()
+        self._crear_franja()
         self._crear_panel_imagen()
         self._crear_panel_texto()
         self._crear_pie()
         self._activar_arrastre()
         self._crear_atajos()
         self._actualizar_controles()
+        self._comprobar_motor()
 
     # ---------------------------------------------------------------- Interfaz
 
@@ -60,6 +64,23 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
             text_color=tema.TEXTO, progress_color=tema.ACENTO)
         self._interruptor.select()
         self._interruptor.pack(side='right', padx=16)
+
+    # Solo se ve si falta Tesseract o el español
+    def _crear_franja(self):
+        self._franja = ctk.CTkFrame(self, fg_color=tema.AVISO, corner_radius=12)
+        self._franja.grid(row=1, column=0, columnspan=2, sticky='ew',
+                          padx=24, pady=(0, 12))
+        self._boton_comprobar = self._boton(
+            self._franja, 'Comprobar', self._volver_a_comprobar,
+            'Mirar otra vez si ya está instalado', ancho=100)
+        self._boton_comprobar.pack(side='right', padx=(0, 12), pady=10)
+        self._franja_accion = self._boton(
+            self._franja, 'Instalar', self._instalar_motor,
+            'Resolver lo que falta', principal=True, ancho=130)
+        self._franja_texto = ctk.CTkLabel(
+            self._franja, text='', text_color=tema.TEXTO, anchor='w',
+            justify='left', wraplength=520)
+        self._franja_texto.pack(side='left', padx=16, pady=10)
 
     def _crear_panel_imagen(self):
         panel = self._panel(0, 'Imagen')
@@ -107,7 +128,7 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _crear_pie(self):
         marco = ctk.CTkFrame(self, fg_color='transparent', height=28)
-        marco.grid(row=2, column=0, columnspan=2, sticky='ew', padx=24, pady=(10, 14))
+        marco.grid(row=3, column=0, columnspan=2, sticky='ew', padx=24, pady=(10, 14))
         self._estado = ctk.CTkLabel(marco, text='', anchor='w',
                                     text_color=tema.TEXTO_SUAVE)
         self._estado.pack(side='left', fill='x', expand=True)
@@ -117,7 +138,7 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _panel(self, columna, titulo):
         panel = ctk.CTkFrame(self, fg_color=tema.PANEL, corner_radius=16)
-        panel.grid(row=1, column=columna, sticky='nsew',
+        panel.grid(row=2, column=columna, sticky='nsew',
                    padx=(24, 8) if columna == 0 else (8, 24))
         panel.grid_columnconfigure(0, weight=1)
         panel.grid_rowconfigure(1, weight=1)
@@ -211,54 +232,112 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
     def _zona_cambiada(self, _zona):
         self._actualizar_controles()
 
-    # El OCR va en otro hilo para no bloquear la ventana. Tkinter solo se toca
-    # desde el hilo principal, que recoge el resultado de la cola.
+    # Tkinter solo se toca desde el hilo principal, que recoge el resultado de
+    # la cola. al_terminar recibe (resultado, error).
+    def _en_segundo_plano(self, mensaje, trabajo, al_terminar):
+        respuesta = queue.Queue()
+
+        def ejecutar():
+            try:
+                respuesta.put((trabajo(), None))
+            except Exception as error:
+                # Sin respuesta la ventana se quedaría ocupada para siempre
+                respuesta.put((None, error))
+
+        def recoger():
+            try:
+                resultado, error = respuesta.get_nowait()
+            except queue.Empty:
+                self.after(self.SONDEO_MS, recoger)
+                return
+            self._ocupado = False
+            self._progreso.stop()
+            self._progreso.pack_forget()
+            al_terminar(resultado, error)
+            self._actualizar_controles()
+
+        self._ocupado = True
+        self._actualizar_controles()
+        self._avisar(mensaje)
+        self._progreso.pack(side='right')
+        self._progreso.start()
+        threading.Thread(target=ejecutar, daemon=True).start()
+        self.after(self.SONDEO_MS, recoger)
+
     def _extraer(self):
         if self._ocupado or self._imagen is None:
             return
-        self._ocupado = True
-        self._actualizar_controles()
-        self._avisar('Extrayendo el texto…')
-        self._progreso.pack(side='right')
-        self._progreso.start()
-        threading.Thread(target=self._trabajo_ocr, daemon=True,
-                         args=(self._imagen, self._visor.zona)).start()
-        self.after(self.SONDEO_MS, self._recoger_resultado)
+        imagen, zona = self._imagen, self._visor.zona
+        if zona:
+            def trabajo(): return self._img_texto.extraer_parte(imagen, zona)
+        else:
+            def trabajo(): return self._img_texto.extraer(imagen)
+        self._en_segundo_plano('Extrayendo el texto…', trabajo, self._fin_extraer)
 
-    def _trabajo_ocr(self, imagen, zona):
-        try:
-            if zona:
-                texto = self._img_texto.extraer_parte(imagen, zona)
-            else:
-                texto = self._img_texto.extraer(imagen)
-            self._resultados.put((texto, None))
-        except TesseractNotFoundError:
-            self._resultados.put((None, 'No se encuentra Tesseract. Hay que instalarlo.'))
-        except TesseractError as error:
-            self._resultados.put((None, f'Error de Tesseract: {error.message}'))
-        except Exception as error:
-            # Sin respuesta la ventana se quedaría ocupada para siempre
-            self._resultados.put((None, f'No se ha podido extraer el texto: {error}'))
-
-    def _recoger_resultado(self):
-        try:
-            texto, error = self._resultados.get_nowait()
-        except queue.Empty:
-            self.after(self.SONDEO_MS, self._recoger_resultado)
-            return
-        self._ocupado = False
-        self._progreso.stop()
-        self._progreso.pack_forget()
-        if error:
-            self._avisar(error, error=True)
+    def _fin_extraer(self, texto, error):
+        if isinstance(error, TesseractNotFoundError):
+            self._comprobar_motor()
+            self._avisar(conf.AVISO_SIN_TESSERACT, error=True)
+        elif isinstance(error, TesseractError):
+            self._avisar(f'Error de Tesseract: {error.message}', error=True)
+        elif error:
+            self._avisar(f'No se ha podido extraer el texto: {error}', error=True)
         else:
             self._texto.delete('1.0', 'end')
             self._texto.insert('1.0', texto)
-            if self._img_texto.falta_espannol():
-                self._avisar(conf.AVISO_SIN_ESPANNOL, error=True)
+            self._avisar('Texto extraído.' if texto else 'No se ha encontrado texto.')
+
+    # Muestra u oculta la franja según falte algo o no
+    def _comprobar_motor(self):
+        self._img_texto.reiniciar_idioma()
+        falta = self._instalador.comprobar()
+        if falta is None:
+            self._franja.grid_remove()
+            return
+        aviso = (conf.AVISO_SIN_TESSERACT if falta == Instalador.FALTA_TESSERACT
+                 else conf.AVISO_SIN_ESPANNOL)
+        if self._instalador.puede_instalar(falta):
+            texto, accion = 'Instalar', self._instalar_motor
+        else:
+            aviso += '\n' + self._instalador.indicaciones()
+            if self._instalador.comando():
+                texto, accion = 'Copiar comando', self._copiar_comando
+            elif self._instalador.windows:
+                texto, accion = 'Abrir descarga', self._abrir_descarga
             else:
-                self._avisar('Texto extraído.' if texto else 'No se ha encontrado texto.')
-        self._actualizar_controles()
+                texto = accion = None
+        self._franja_texto.configure(text=aviso)
+        if accion:
+            self._franja_accion.configure(text=texto, command=accion)
+            self._franja_accion.pack(side='right', padx=(0, 12))
+        else:
+            self._franja_accion.pack_forget()
+        self._franja.grid()
+
+    def _instalar_motor(self):
+        if not self._ocupado:
+            self._en_segundo_plano('Instalando… Puede pedirte permiso el sistema.',
+                                   self._instalador.instalar, self._fin_instalar)
+
+    def _fin_instalar(self, _resultado, error):
+        self._comprobar_motor()
+        if error:
+            self._avisar(f'{error} {self._instalador.indicaciones()}', error=True)
+        else:
+            self._avisar('Instalado. Ya puedes extraer texto en español.')
+
+    def _volver_a_comprobar(self):
+        self._comprobar_motor()
+        self._avisar('Sigue faltando.' if self._franja.winfo_manager()
+                     else 'Todo listo.', error=bool(self._franja.winfo_manager()))
+
+    def _copiar_comando(self):
+        self.clipboard_clear()
+        self.clipboard_append(self._instalador.comando())
+        self._avisar('Comando copiado. Pégalo en una terminal y pulsa «Comprobar».')
+
+    def _abrir_descarga(self):
+        webbrowser.open(self._instalador.PAGINA_WINDOWS)
 
     def _contenido(self):
         return self._texto.get('1.0', 'end-1c')
@@ -317,6 +396,8 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
         hay_texto = bool(self._contenido().strip())
         for boton, activo in (
                 (self._boton_abrir, not self._ocupado),
+                (self._franja_accion, not self._ocupado),
+                (self._boton_comprobar, not self._ocupado),
                 (self._boton_extraer, hay_imagen),
                 (self._boton_zona, hay_imagen and self._visor.zona is not None),
                 (self._boton_copiar, hay_texto),

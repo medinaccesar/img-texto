@@ -4,7 +4,7 @@ Extractor simple del texto de una imagen, permite ejecutarse en modo consola o m
 # Requisitos
  Python 3.
 
- Como motor de OCR requiere Tesseract:
+ Como motor de OCR requiere Tesseract con el idioma español. Si falta, la interfaz gráfica ofrece instalarlo en Ubuntu, Debian y Windows (con winget), y en los demás sistemas indica cómo hacerlo. Para instalarlo a mano:
  
   En linux se puede instalar con apt-get o el gestor de paquetes correspondiente, por ejemplo:
 ```
@@ -13,10 +13,10 @@ Extractor simple del texto de una imagen, permite ejecutarse en modo consola o m
 En «windows» se puede descargar desde (hay que marcar el idioma español al instalarlo):
  ![Tesseract](https://github.com/UB-Mannheim/tesseract/wiki)
 
- IMPORTANTE: Tras instalar Tesseract en «windows», es preciso meterlo en las variables de entorno.
+ En «windows» se encuentra solo si está en su carpeta habitual; en otra, hay que meterla en la variable de entorno PATH.
 
  
- Reconoce español e inglés. Si falta el español en Tesseract, el programa lo avisa.
+ Reconoce español e inglés.
 
  Para la interfaz gráfica se requiere «tkinter»; «customtkinter» y «tkinterdnd2» se instalan con las dependencias.    
  En linux se puede instalar con apt-get o el gestor de paquetes correspondiente, por ejemplo:
