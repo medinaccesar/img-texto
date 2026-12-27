@@ -61,7 +61,8 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
                     'Versión y créditos', ancho=90).pack(side='right')
         self._interruptor = ctk.CTkSwitch(
             marco, text='Modo oscuro', command=self._cambiar_tema,
-            text_color=tema.TEXTO, progress_color=tema.ACENTO)
+            text_color=tema.TEXTO, progress_color=tema.ACENTO,
+            cursor='hand2')
         self._interruptor.select()
         self._interruptor.pack(side='right', padx=16)
 
@@ -84,22 +85,47 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _crear_panel_imagen(self):
         panel = self._panel(0, 'Imagen')
-        self._visor = VisorImagen(panel, self._elegir_archivo, self._zona_cambiada)
+        self._visor = VisorImagen(panel, self._elegir_archivo, self._zona_cambiada,
+                                  self._zoom_cambiado)
         self._visor.grid(row=1, column=0, sticky='nsew', padx=16)
+        self._crear_barra_vista(panel)
         barra = ctk.CTkFrame(panel, fg_color='transparent')
         barra.grid(row=2, column=0, sticky='ew', padx=16, pady=14)
         self._boton_abrir = self._boton(
-            barra, 'Abrir imagen', self._elegir_archivo, 'Elegir una imagen (Ctrl+O)')
+            barra, 'Abrir imagen', self._elegir_archivo, 'Elegir una imagen (Ctrl+O)',
+            ancho=112)
         self._boton_abrir.pack(side='left')
-        self._boton_zona = self._boton(
-            barra, 'Quitar selección', self._visor.quitar_zona,
-            'Volver a usar la imagen completa')
-        self._boton_zona.pack(side='left', padx=8)
         self._boton_extraer = self._boton(
             barra, 'Extraer texto', self._extraer,
             'Leer el texto de la imagen o de la zona marcada (Ctrl+Intro)',
-            principal=True)
+            principal=True, ancho=112)
         self._boton_extraer.pack(side='right')
+        self._boton_extraer_archivo = self._boton(
+            barra, 'Extraer a archivo', self._extraer_a_archivo,
+            'Leer el texto y guardarlo directamente en un archivo', ancho=126)
+        self._boton_extraer_archivo.pack(side='right', padx=8)
+
+    # Va en la misma fila que el título del panel
+    def _crear_barra_vista(self, panel):
+        barra = ctk.CTkFrame(panel, fg_color='transparent')
+        barra.grid(row=0, column=0, sticky='e', padx=16, pady=(10, 6))
+        self._boton_zona = self._boton(
+            barra, 'Quitar selección', self._visor.quitar_zona,
+            'Volver a usar la imagen completa', ancho=116, alto=28)
+        self._boton_alejar = self._boton(
+            barra, '−', lambda: self._visor.ampliar(1 / self._visor.PASO_ZOOM),
+            'Alejar (Ctrl+−)', ancho=30, alto=28)
+        self._etiqueta_zoom = ctk.CTkLabel(
+            barra, text='', width=44, text_color=tema.TEXTO_SUAVE)
+        self._boton_acercar = self._boton(
+            barra, '+', lambda: self._visor.ampliar(self._visor.PASO_ZOOM),
+            'Acercar (Ctrl++ o rueda del ratón)', ancho=30, alto=28)
+        self._boton_ajustar = self._boton(
+            barra, '↺', self._visor.ajustar,
+            'Restaurar el tamaño: ver la imagen entera (Ctrl+0)', ancho=30, alto=28)
+        for control in (self._boton_zona, self._boton_alejar, self._etiqueta_zoom,
+                        self._boton_acercar, self._boton_ajustar):
+            control.pack(side='left', padx=(6, 0))
 
     def _crear_panel_texto(self):
         panel = self._panel(1, 'Texto')
@@ -108,15 +134,21 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
             fg_color=tema.LIENZO, border_color=tema.BORDE, text_color=tema.TEXTO,
             font=ctk.CTkFont(size=14))
         self._texto.grid(row=1, column=0, sticky='nsew', padx=16)
+        self._editor = next(h for h in self._texto.winfo_children()
+                            if isinstance(h, tk.Text))
+        self._colorear_seleccion()
         self._texto.bind('<<Modified>>', self._texto_modificado)
         self._texto.bind('<Button-3>', self._mostrar_menu)
         self._menu = tk.Menu(self, tearoff=0)
+
+        self._menu.bind('<FocusOut>',
+                        lambda _e: self.tk.call('tk::MenuUnpost', self._menu))
         for etiqueta, accion in (('Cortar', '<<Cut>>'), ('Copiar', '<<Copy>>'),
                                  ('Pegar', '<<Paste>>'),
                                  ('Seleccionar todo', '<<SelectAll>>')):
             self._menu.add_command(
                 label=etiqueta,
-                command=lambda a=accion: self._texto.event_generate(a))
+                command=lambda a=accion: self._editor.event_generate(a))
         barra = ctk.CTkFrame(panel, fg_color='transparent')
         barra.grid(row=2, column=0, sticky='ew', padx=16, pady=14)
         self._boton_copiar = self._boton(
@@ -147,7 +179,8 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
                          row=0, column=0, sticky='w', padx=18, pady=(12, 8))
         return panel
 
-    def _boton(self, master, texto, accion, ayuda, principal=False, ancho=120):
+    def _boton(self, master, texto, accion, ayuda, principal=False,
+               ancho=120, alto=36):
         if principal:
             colores = dict(fg_color=tema.ACENTO, hover_color=tema.ACENTO_ENCIMA,
                            text_color='#ffffff')
@@ -155,7 +188,8 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
             colores = dict(fg_color=tema.SECUNDARIO, text_color=tema.TEXTO,
                            hover_color=tema.SECUNDARIO_ENCIMA)
         boton = ctk.CTkButton(master, text=texto, command=accion, width=ancho,
-                              height=36, corner_radius=10, **colores)
+                              height=alto, corner_radius=10,
+                              cursor='hand2', **colores)
         TextoEmergente(boton, ayuda)
         return boton
 
@@ -163,9 +197,19 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
         self.bind('<Control-o>', lambda _e: self._elegir_archivo())
         self.bind('<Control-s>', lambda _e: self._guardar())
         self.bind('<Control-Return>', lambda _e: self._extraer())
+        for tecla in ('plus', 'equal', 'KP_Add'):
+            self.bind(f'<Control-{tecla}>',
+                      lambda _e: self._visor.ampliar(self._visor.PASO_ZOOM))
+        for tecla in ('minus', 'KP_Subtract'):
+            self.bind(f'<Control-{tecla}>',
+                      lambda _e: self._visor.ampliar(1 / self._visor.PASO_ZOOM))
+        self.bind('<Control-Key-0>', lambda _e: self._visor.ajustar())
         # Text ya usa estas teclas: sin 'break' insertaría además un salto
         self._texto.bind('<Control-o>', self._atajo(self._elegir_archivo))
         self._texto.bind('<Control-Return>', self._atajo(self._extraer))
+        # En Linux Ctrl+A lleva al principio de la línea
+        self._texto.bind('<Control-a>', self._atajo(
+            lambda: self._editor.event_generate('<<SelectAll>>')))
 
     @staticmethod
     def _atajo(accion):
@@ -174,7 +218,6 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
             return 'break'
         return manejar
 
-    # Si falta la librería nativa, el resto de la aplicación sigue funcionando
     def _activar_arrastre(self):
         try:
             self.TkdndVersion = TkinterDnD._require(self)
@@ -226,11 +269,15 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
         self._visor.mostrar(imagen)
         self._texto.delete('1.0', 'end')
         self._avisar(f'{os.path.basename(ruta)} · {imagen.width} × {imagen.height} px. '
-                     'Marca una zona con el ratón si solo quieres una parte.')
+                     'Arrastra para marcar una zona, rueda para ampliar, '
+                     'botón derecho para mover.')
         self._actualizar_controles()
 
     def _zona_cambiada(self, _zona):
         self._actualizar_controles()
+
+    def _zoom_cambiado(self, escala):
+        self._etiqueta_zoom.configure(text=f'{escala * 100:.0f} %')
 
     # Tkinter solo se toca desde el hilo principal, que recoge el resultado de
     # la cola. al_terminar recibe (resultado, error).
@@ -264,7 +311,16 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
         threading.Thread(target=ejecutar, daemon=True).start()
         self.after(self.SONDEO_MS, recoger)
 
-    def _extraer(self):
+    # La ruta se pide antes, para no hacer esperar y preguntar después
+    def _extraer_a_archivo(self):
+        if self._ocupado or self._imagen is None:
+            return
+        ruta = self._pedir_ruta_guardar()
+        if ruta:
+            self._extraer(ruta)
+
+    # Con ruta, además de mostrar el texto lo guarda en ese archivo
+    def _extraer(self, ruta=None):
         if self._ocupado or self._imagen is None:
             return
         imagen, zona = self._imagen, self._visor.zona
@@ -272,9 +328,10 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
             def trabajo(): return self._img_texto.extraer_parte(imagen, zona)
         else:
             def trabajo(): return self._img_texto.extraer(imagen)
-        self._en_segundo_plano('Extrayendo el texto…', trabajo, self._fin_extraer)
+        self._en_segundo_plano('Extrayendo el texto…', trabajo,
+                              lambda texto, error: self._fin_extraer(texto, error, ruta))
 
-    def _fin_extraer(self, texto, error):
+    def _fin_extraer(self, texto, error, ruta=None):
         if isinstance(error, TesseractNotFoundError):
             self._comprobar_motor()
             self._avisar(conf.AVISO_SIN_TESSERACT, error=True)
@@ -285,7 +342,13 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
         else:
             self._texto.delete('1.0', 'end')
             self._texto.insert('1.0', texto)
-            self._avisar('Texto extraído.' if texto else 'No se ha encontrado texto.')
+            if not texto:
+                self._avisar('No se ha encontrado texto.'
+                             + (' No se ha creado el archivo.' if ruta else ''))
+            elif ruta:
+                self._escribir(ruta)
+            else:
+                self._avisar('Texto extraído.')
 
     # Muestra u oculta la franja según falte algo o no
     def _comprobar_motor(self):
@@ -350,13 +413,18 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
     def _guardar(self):
         if not self._contenido().strip():
             return
-        ruta = filedialog.asksaveasfilename(
+        ruta = self._pedir_ruta_guardar()
+        if ruta:
+            self._escribir(ruta)
+
+    def _pedir_ruta_guardar(self):
+        return filedialog.asksaveasfilename(
             parent=self, title='Guardar el texto', defaultextension='.txt',
             initialdir=os.path.dirname(self._ruta) or conf.DIR_DOCUMENTOS,
             initialfile=self._fichero.marca_temporal() + '_' + conf.NOMBRE_ARCHIVO_TEXTO,
             filetypes=[('Texto', '*.txt'), ('Todos los archivos', '*')])
-        if not ruta:
-            return
+
+    def _escribir(self, ruta):
         try:
             self._fichero.escribir_archivo_texto(ruta, self._contenido())
         except OSError as error:
@@ -372,14 +440,22 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _mostrar_menu(self, evento):
         self._texto.focus_set()
-        try:
-            self._menu.tk_popup(evento.x_root, evento.y_root)
-        finally:
-            self._menu.grab_release()
+        hay_seleccion = bool(self._editor.tag_ranges('sel'))
+        for etiqueta in ('Cortar', 'Copiar'):
+            self._menu.entryconfigure(
+                etiqueta, state='normal' if hay_seleccion else 'disabled')
+
+        self._menu.tk_popup(evento.x_root, evento.y_root)
 
     def _cambiar_tema(self):
         ctk.set_appearance_mode('dark' if self._interruptor.get() else 'light')
         self._visor.actualizar_tema()
+        self._colorear_seleccion()
+
+    def _colorear_seleccion(self):
+        color = tema.SELECCION[ctk.get_appearance_mode() == 'Dark']
+        self._editor.configure(selectbackground=color, selectforeground='#ffffff',
+                               inactiveselectbackground=color)
 
     def _acerca_de(self):
         messagebox.showinfo(
@@ -399,10 +475,15 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
                 (self._franja_accion, not self._ocupado),
                 (self._boton_comprobar, not self._ocupado),
                 (self._boton_extraer, hay_imagen),
+                (self._boton_extraer_archivo, hay_imagen),
+                (self._boton_alejar, self._imagen is not None),
+                (self._boton_ajustar, self._imagen is not None),
+                (self._boton_acercar, self._imagen is not None),
                 (self._boton_zona, hay_imagen and self._visor.zona is not None),
                 (self._boton_copiar, hay_texto),
                 (self._boton_guardar, hay_texto)):
             boton.configure(state='normal' if activo else 'disabled')
+            boton.configure(cursor='hand2' if activo else 'arrow')
         # El texto desactivado no se lee sobre el color de acento
         self._boton_extraer.configure(
             fg_color=tema.ACENTO if hay_imagen else tema.SECUNDARIO)

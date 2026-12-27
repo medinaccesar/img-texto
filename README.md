@@ -63,4 +63,4 @@ python  img_texto.py -g
 
 # Ejecutables para linux ubuntu y windows
 
-Se encuentran en la carpeta «dist». Son todavía de la versión 1.3.0: no incluyen la interfaz nueva ni el español.
+Se encuentran en la carpeta «dist». El de linux es de la versión 2.0.0. El de windows es todavía de la 1.3.0.
