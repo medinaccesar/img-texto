@@ -1,6 +1,8 @@
 # img-texto
 Extractor simple del texto de una imagen, permite ejecutarse en modo consola o mediante interfaz gráfica. Cuando se ejecuta en modo consola extrae el texto a un archivo, cuando lo hace en modo gráfico puede extraer el texto de toda la imagen o bien de la parte seleccionada a un cuadro de texto, pudiéndose, asimismo, copiar, cortar, retocar y exportar a un archivo.
 
+![Interfaz de img-texto: a la izquierda, la imagen con una zona marcada; a la derecha, el texto extraído](rec/capturas/interfaz.png)
+
 # Requisitos
  Python 3.
 
@@ -34,7 +36,7 @@ Se instalan las dependencias establecidas en el setup:
 ```
 Uso: img_texto.py [-h] [-e ARCHIVO | -g] [--version]
 
-img-texto 2.0.0
+img-texto 2.0.1
 
 argumentos opcionales:
   -h, --help            muestra este mensaje de ayuda y sale
@@ -63,4 +65,4 @@ python  img_texto.py -g
 
 # Ejecutables para linux ubuntu y windows
 
-Se encuentran en la carpeta «dist». El de linux es de la versión 2.0.0. El de windows es todavía de la 1.3.0.
+Se encuentran en la carpeta «dist». El de linux es de la versión 2.0.1. El de windows es todavía de la 1.3.0.

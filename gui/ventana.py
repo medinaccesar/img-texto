@@ -1,17 +1,19 @@
 import os
 import queue
+import sys
 import threading
 import tkinter as tk
 import webbrowser
-from tkinter import filedialog, messagebox
+from tkinter import filedialog
 
 import customtkinter as ctk
-from PIL import Image
+from PIL import Image, ImageTk
 from pytesseract import TesseractError, TesseractNotFoundError
 from tkinterdnd2 import COPY, DND_FILES, TkinterDnD
 
 from constantes import Configuracion as conf
 from gui import tema
+from gui.acerca_de import AcercaDe
 from gui.texto_emergente import TextoEmergente
 from gui.visor_imagen import VisorImagen
 from services.instalador import Instalador
@@ -33,6 +35,7 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
         self._ocupado = False
 
         self.title(conf.NOMBRE_AP)
+        self._poner_icono()
         self.geometry('1100x700')
         self.minsize(900, 560)
         self.grid_columnconfigure((0, 1), weight=1, uniform='paneles')
@@ -49,6 +52,22 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
         self._comprobar_motor()
 
     # ---------------------------------------------------------------- Interfaz
+
+    # Sin el archivo del icono, el programa funciona igual
+    def _poner_icono(self):
+        try:
+            if sys.platform == 'win32':
+                # Así customtkinter no pone después el suyo
+                self.iconbitmap(conf.ICONO)
+                return
+            self._iconos = []
+            for lado in (256, 48, 32, 16):
+                with Image.open(conf.ICONO) as icono:
+                    icono.size = (lado, lado)
+                    self._iconos.append(ImageTk.PhotoImage(icono, master=self))
+            self.iconphoto(True, *self._iconos)
+        except (OSError, tk.TclError):
+            pass
 
     def _crear_cabecera(self):
         marco = ctk.CTkFrame(self, fg_color='transparent')
@@ -458,10 +477,7 @@ class Ventana(ctk.CTk, TkinterDnD.DnDWrapper):
                                inactiveselectbackground=color)
 
     def _acerca_de(self):
-        messagebox.showinfo(
-            'Acerca de', f'{conf.NOMBRE_AP} {conf.VERSION}', parent=self,
-            detail=f'{conf.DESCRIPCION_AP.strip()}\n\n{conf.CREDITOS}, 2023\n'
-                   'Villalmanzo (España)')
+        AcercaDe(self)
 
     def _avisar(self, mensaje, error=False):
         self._estado.configure(
