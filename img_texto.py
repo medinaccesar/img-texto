@@ -1,6 +1,5 @@
 
 
-from gui.gui_frame import Gui
 from services.fichero_service import Fichero
 from utils.espannol_string_argparse import *
 import argparse
@@ -20,8 +19,9 @@ class Main():
 
     # Se ejecuta con entorno gráfico
     def _ejecutar_gui(self):
-        gui = Gui()
-        gui.mainloop()
+        # Se importa aquí para que el modo consola no necesite tkinter
+        from gui.ventana import Ventana
+        Ventana(self._img_texto, self.fichero).mainloop()
 
     # Se ejecuta en modo consola
     def _ejecutar_modo_consola(self, args):
@@ -34,6 +34,8 @@ class Main():
                 texto = self._img_texto.extraer(img_file)
                 text_file = self.fichero.marca_temporal()+'_'+conf.NOMBRE_ARCHIVO_TEXTO
                 self.fichero.escribir_archivo_texto(text_file, texto)
+                if self._img_texto.falta_espannol():
+                    print('\nAVISO:', conf.AVISO_SIN_ESPANNOL)
                 barra_progreso.dibuja_bp(80)
                 print('\nEl texto se ha extraído con éxito en el archivo:', text_file, '\n')
             else:

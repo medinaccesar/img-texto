@@ -6,8 +6,11 @@ setup(
     version = conf.VERSION,
     packages = [''],
     install_requires=[
+        'customtkinter',
+        'Pillow',
         'pytesseract',
-        'python-gettext',              
+        'python-gettext',
+        'tkinterdnd2',
     ],
     classifiers=[
         'Programming Language :: Python :: 3',

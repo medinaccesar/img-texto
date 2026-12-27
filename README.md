@@ -8,15 +8,17 @@ Extractor simple del texto de una imagen, permite ejecutarse en modo consola o m
  
   En linux se puede instalar con apt-get o el gestor de paquetes correspondiente, por ejemplo:
 ```
- sudo apt-get install tesseract-ocr
+ sudo apt-get install tesseract-ocr tesseract-ocr-spa
  ```
-En «windows» se puede descargar desde:
+En «windows» se puede descargar desde (hay que marcar el idioma español al instalarlo):
  ![Tesseract](https://github.com/UB-Mannheim/tesseract/wiki)
 
  IMPORTANTE: Tras instalar Tesseract en «windows», es preciso meterlo en las variables de entorno.
 
  
- Para la interfaz gráfica se requiere «tkinter».    
+ Reconoce español e inglés. Si falta el español en Tesseract, el programa lo avisa.
+
+ Para la interfaz gráfica se requiere «tkinter»; «customtkinter» y «tkinterdnd2» se instalan con las dependencias.    
  En linux se puede instalar con apt-get o el gestor de paquetes correspondiente, por ejemplo:
 ```
  sudo apt-get install python3-tk
@@ -32,7 +34,7 @@ Se instalan las dependencias establecidas en el setup:
 ```
 Uso: img_texto.py [-h] [-e ARCHIVO | -g] [--version]
 
-img-texto 1.3.1
+img-texto 2.0.0
 
 argumentos opcionales:
   -h, --help            muestra este mensaje de ayuda y sale
@@ -61,4 +63,4 @@ python  img_texto.py -g
 
 # Ejecutables para linux ubuntu y windows
 
-Se encuentran en la carpeta «dist».
+Se encuentran en la carpeta «dist». Son todavía de la versión 1.3.0: no incluyen la interfaz nueva ni el español.
